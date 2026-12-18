@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>PnL Календарь</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131926;
+      --surface-2: #1b2333;
+      --border: #253046;
+      --text: #f1f5f9;
+      --muted: #8b9bb4;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.16);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.16);
+      --accent: #3b82f6;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+    }
+
+    html[data-theme="light"] {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f8;
+      --border: #dce3ee;
+      --text: #0f172a;
+      --muted: #64748b;
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.14);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.14);
+      --accent: #2563eb;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      position: static;
+      height: auto;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow-x: auto;
+      overflow-y: auto;
+      touch-action: pan-x pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .app {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 12px 48px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #22c55e, #3b82f6);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.green { background: var(--green); border-color: var(--green); color: #fff; }
+    .btn.red { background: var(--red); border-color: var(--red); color: #fff; }
+
+    /* Deposit & Balance Card */
+    .deposit-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      align-items: center;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input, .select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .select { width: auto; min-width: 78px; }
+
+    .balance-readout {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .balance-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .balance-val {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+    }
+
+    .notify-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-2);
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .stat-title {
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-size: 19px;
+      font-weight: 800;
+    }
+
+    .stat-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+
+    /* Chart Panel */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .pill-group {
+      display: flex;
+      gap: 4px;
+      background: var(--surface-2);
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .pill {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 220px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: pan-x pan-y;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      box-shadow: var(--shadow);
+      display: none;
+      z-index: 5;
+      white-space: nowrap;
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .period-label {
+      font-size: 16px;
+      font-weight: 800;
+      min-width: 145px;
+      text-align: center;
+    }
+
+    /* Month Grid */
+    .scroll-x {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 4px;
+    }
+
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(48px, 1fr)) minmax(66px, 0.9fr);
+      gap: 6px;
+      min-width: 440px;
+    }
+
+    .dow {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 4px;
+    }
+
+    .day-cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 62px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.1s ease, border-color 0.15s ease;
+    }
+
+    .day-cell:active { transform: scale(0.97); }
+    .day-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+    .day-cell.today { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .day-cell.win { background: var(--green-soft); border-color: rgba(34, 197, 94, 0.45); }
+    .day-cell.loss { background: var(--red-soft); border-color: rgba(239, 68, 68, 0.45); }
+
+    .day-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .note-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .day-pnl {
+      font-size: 12px;
+      font-weight: 800;
+      text-align: center;
+      margin-top: 4px;
+      word-break: break-word;
+    }
+
+    .week-total {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      min-height: 62px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .week-total .w-label { color: var(--muted); font-size: 10px; margin-bottom: 3px; }
+    .week-total .w-val { font-weight: 800; font-size: 12px; }
+
+    /* Year Grid */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 12px;
+    }
+
+    .mini-month {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+    }
+
+    .mini-month-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .mini-month-name { font-size: 13px; font-weight: 800; }
+    .mini-month-sum { font-size: 12px; font-weight: 700; }
+
+    .mini-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+
+    .mini-day {
+      aspect-ratio: 1;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .mini-day.empty { background: transparent; border-color: transparent; cursor: default; }
+    .mini-day.win { background: var(--green); color: #fff; border-color: var(--green); font-weight: 700; }
+    .mini-day.loss { background: var(--red); color: #fff; border-color: var(--red); font-weight: 700; }
+
+    /* Modal / Bottom Sheet */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+
+    .backdrop.open { display: flex; }
+
+    .sheet {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .sheet-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .sheet-title { font-size: 16px; font-weight: 800; }
+
+    .sign-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .sign-btn {
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sign-btn.active-win { background: var(--green); border-color: var(--green); color: #fff; }
+    .sign-btn.active-loss { background: var(--red); border-color: var(--red); color: #fff; }
+
+    textarea.input {
+      min-height: 76px;
+      resize: vertical;
+      font-weight: 500;
+      font-family: inherit;
+    }
+
+    .sheet-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .sheet-actions .btn { flex: 1; justify-content: center; padding: 11px; }
+
+    .footer-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 14px;
+    }
+
+    .share-preview {
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin: 10px 0;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-icon">PnL</div>
+        <div>
+          <h1>PnL Календарь</h1>
+          <div class="sync-badge" id="syncBadge">⏳ Подключение...</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="themeBtn">🌙 Тёмная</button>
+        <button class="btn primary" id="shareBtn">📤 Поделиться</button>
+      </div>
+    </div>
+
+    <!-- Initial Deposit & Current Balance -->
+    <div class="deposit-card">
+      <div class="field-group">
+        <label>Начальный депозит</label>
+        <div class="input-row">
+          <input type="number" step="any" class="input" id="depositInput" placeholder="Напр. 1000" />
+          <select class="select" id="currencySelect">
+            <option value="$">$</option>
+            <option value="€">€</option>
+            <option value="₽">₽</option>
+            <option value="USDT">USDT</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="balance-readout">
+        <span class="balance-label">Текущий баланс</span>
+        <span class="balance-val" id="currentBalanceVal">0 $</span>
+        <span class="stat-sub" id="roiSub">ROI: 0.00%</span>
+      </div>
+
+      <div class="notify-row">
+        <div>
+          <div style="font-weight:700;">🕗 Напоминание 20:00 МСК</div>
+          <div style="color:var(--muted);font-size:11px;">Бот спросит баланс вечером</div>
+        </div>
+        <input type="checkbox" id="notifyToggle" style="width:20px;height:20px;cursor:pointer;" />
+      </div>
+    </div>
+
+    <!-- Stats Dashboard -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-title">Общий PnL</div>
+        <div class="stat-value" id="statTotalPnl">0 $</div>
+        <div class="stat-sub" id="statMonthPnl">За месяц: 0 $</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Винрейт</div>
+        <div class="stat-value" id="statWinrate">0%</div>
+        <div class="stat-sub" id="statWinLoss">0+ / 0−</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Макс. просадка</div>
+        <div class="stat-value neg" id="statDrawdown">0 $</div>
+        <div class="stat-sub" id="statDrawdownPct">0.0% от пика</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-title">Текущая серия</div>
+        <div class="stat-value" id="statStreak">0 дн.</div>
+        <div class="stat-sub" id="statBestWorst">Лучший: —</div>
+      </div>
+    </div>
+
+    <!-- Equity Curve Chart -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📈 Динамика роста</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <div class="pill-group" id="chartTypeGroup">
+            <button class="pill active" data-type="equity">Кривая</button>
+            <button class="pill" data-type="bars">По дням</button>
+          </div>
+          <div class="pill-group" id="chartRangeGroup">
+            <button class="pill active" data-range="all">Всё</button>
+            <button class="pill" data-range="month">Месяц</button>
+            <button class="pill" data-range="30">30 дн.</button>
+          </div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="equityCanvas"></canvas>
+        <div class="chart-tooltip" id="chartTooltip"></div>
+      </div>
+    </div>
+
+    <!-- Calendar View -->
+    <div class="card">
+      <div class="controls-bar">
+        <div class="nav-group">
+          <button class="btn" id="prevBtn">◀</button>
+          <div class="period-label" id="periodLabel">—</div>
+          <button class="btn" id="nextBtn">▶</button>
+        </div>
+        <div class="pill-group" id="viewModeGroup">
+          <button class="pill active" data-view="month">Месяц</button>
+          <button class="pill" data-view="year">Год</button>
+        </div>
+      </div>
+      <div id="calendarContainer"></div>
+    </div>
+
+    <!-- Backup Tools -->
+    <div class="footer-tools">
+      <button class="btn" id="exportJsonBtn">💾 Экспорт JSON</button>
+      <button class="btn" id="importJsonBtn">📥 Импорт JSON</button>
+      <button class="btn" id="exportCsvBtn">📄 Экспорт CSV</button>
+      <input type="file" id="importFileInput" accept=".json" style="display:none;" />
+    </div>
+  </div>
+
+  <!-- Day Edit Modal -->
+  <div class="backdrop" id="dayModal">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="modalDateTitle">Редактировать день</div>
+        <button class="btn" id="closeDayModal">✕</button>
+      </div>
+
+      <div class="sign-toggle">
+        <button class="sign-btn" id="btnSignWin">🟢 В плюс (+)</button>
+        <button class="sign-btn" id="btnSignLoss">🔴 В минус (−)</button>
+      </div>
+
+      <div class="field-group" style="margin-bottom:10px;">
+        <label>Сумма PnL за день (необязательно)</label>
+        <input type="number" step="any" class="input" id="dayAmountInput" placeholder="Напр. 45.50" />
+      </div>
+
+      <div class="field-group">
+        <label>Заметка по сделкам</label>
+        <textarea class="input" id="dayNoteInput" placeholder="Пара, стратегия, эмоции..."></textarea>
+      </div>
+
+      <div class="sheet-actions">
+        <button class="btn red" id="deleteDayBtn">Удалить</button>
+        <button class="btn primary" id="saveDayBtn">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Card Modal -->
+  <div class="backdrop" id="shareModal">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">📤 Карточка результата</div>
+        <button class="btn" id="closeShareModal">✕</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:8px;cursor:pointer;">
+        <input type="checkbox" id="hideAmountsCheck" />
+        Скрыть точные суммы ($) — оставить только % и график
+      </label>
+      <canvas id="shareCanvas" width="900" height="520" class="share-preview"></canvas>
+      <div class="sheet-actions">
+        <button class="btn primary" id="downloadShareBtn">⬇️ Скачать PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    const isTelegram = Boolean(tg && tg.initData);
+
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (typeof tg.disableVerticalSwipes === "function") {
+        tg.disableVerticalSwipes();
+      }
+    }
+
+    const MONTHS_RU = [
+      "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+      "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"
+    ];
+    const DOW_RU = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+    const LOCAL_KEY = "pnl_calendar_fallback_v2";
+
+    const now = new Date();
+    const state = {
+      initial_deposit: 0,
+      currency: "$",
+      theme: "dark",
+      notify_enabled: true,
+      bot_handle: "@pnl_calendar_bot",
+      days: {},
+      viewMode: "month",
+      year: now.getFullYear(),
+      month: now.getMonth(),
+      chartType: "equity",
+      chartRange: "all",
+      editingDate: null,
+      editingSign: "+"
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function haptic(style = "light") {
+      try {
+        if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred(style);
+      } catch (_) {}
+    }
+
+    function setSyncStatus(text) {
+      $("syncBadge").textContent = text;
+    }
+
+    function fmtMoney(val, signed = false) {
+      const n = Number(val) || 0;
+      const sign = signed ? (n > 0 ? "+" : n < 0 ? "−" : "") : (n < 0 ? "−" : "");
+      const abs = Math.abs(n);
+      const formatted = Math.abs(abs - Math.round(abs)) < 1e-6
+        ? Math.round(abs).toLocaleString("ru-RU")
+        : abs.toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return state.currency === "USDT"
+        ? `${sign}${formatted} USDT`
+        : `${sign}${formatted} ${state.currency}`;
+    }
+
+    function pad2(n) { return String(n).padStart(2, "0"); }
+    function dateKeyOf(y, m, d) { return `${y}-${pad2(m + 1)}-${pad2(d)}`; }
+    function todayKey() {
+      const t = new Date();
+      return dateKeyOf(t.getFullYear(), t.getMonth(), t.getDate());
+    }
+
+    function applyTheme(theme) {
+      state.theme = theme === "light" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", state.theme);
+      $("themeBtn").textContent = state.theme === "dark" ? "🌙 Тёмная" : "☀️ Светлая";
+    }
+
+    // =========================
+    // API & Storage Layer
+    // =========================
+    async function apiFetch(path, options = {}) {
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      };
+      if (isTelegram) {
+        headers["X-Telegram-Init-Data"] = tg.initData;
+      }
+      const res = await fetch(path, { ...options, headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    function saveLocalFallback() {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify({
+        initial_deposit: state.initial_deposit,
+        currency: state.currency,
+        theme: state.theme,
+        notify_enabled: state.notify_enabled,
+        days: state.days
+      }));
+    }
+
+    function loadLocalFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        state.initial_deposit = Number(data.initial_deposit) || 0;
+        state.currency = data.currency || "$";
+        state.theme = data.theme || "dark";
+        state.notify_enabled = data.notify_enabled !== false;
+        state.days = data.days || {};
+      } catch (_) {}
+    }
+
+    function hydrateFromServer(data) {
+      state.initial_deposit = Number(data.initial_deposit) || 0;
+      state.currency = data.currency || "$";
+      state.theme = data.theme || "dark";
+      state.notify_enabled = Boolean(data.notify_enabled);
+      state.bot_handle = data.bot_handle || state.bot_handle;
+      state.days = data.days || {};
+      applyTheme(state.theme);
+      $("depositInput").value = state.initial_deposit ? state.initial_deposit : "";
+      $("currencySelect").value = state.currency;
+      $("notifyToggle").checked = state.notify_enabled;
+      renderAll();
+    }
+
+    async function loadInitialState() {
+      if (!isTelegram) {
+        loadLocalFallback();
+        applyTheme(state.theme);
+        $("depositInput").value = state.initial_deposit ? state.initial_deposit : "";
+        $("currencySelect").value = state.currency;
+        $("notifyToggle").checked = state.notify_enabled;
+        setSyncStatus("💾 Локальный режим (браузер)");
+        renderAll();
+        return;
+      }
+      try {
+        setSyncStatus("⏳ Загрузка с сервера...");
+        const data = await apiFetch("/api/state");
+        hydrateFromServer(data);
+        setSyncStatus("☁️ Синхронизировано с ботом");
+      } catch (err) {
+        loadLocalFallback();
+        applyTheme(state.theme);
+        setSyncStatus("⚠️ Офлайн (локально)");
+        renderAll();
+      }
+    }
+
+    let settingsTimer = null;
+    function persistSettings(patch) {
+      saveLocalFallback();
+      if (!isTelegram) return;
+      clearTimeout(settingsTimer);
+      setSyncStatus("⏳ Сохранение...");
+      settingsTimer = setTimeout(async () => {
+        try {
+          const data = await apiFetch("/api/settings", {
+            method: "POST",
+            body: JSON.stringify(patch)
+          });
+          hydrateFromServer(data);
+          setSyncStatus("☁️ Синхронизировано с ботом");
+        } catch (_) {
+          setSyncStatus("⚠️ Ошибка синхронизации");
+        }
+      }, 350);
+    }
+
+    async function persistDay(payload) {
+      if (payload.delete) {
+        delete state.days[payload.date_key];
+      } else {
+        state.days[payload.date_key] = {
+          pnl: payload.pnl,
+          sign: payload.sign,
+          note: payload.note
+        };
+      }
+      saveLocalFallback();
+      renderAll();
+
+      if (!isTelegram) return;
+      setSyncStatus("⏳ Сохранение...");
+      try {
+        const data = await apiFetch("/api/day", {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        hydrateFromServer(data);
+        setSyncStatus("☁️ Синхронизировано с ботом");
+      } catch (_) {
+        setSyncStatus("⚠️ Ошибка синхронизации");
+      }
+    }
+
+    // =========================
+    // Analytics & Calculations
+    // =========================
+    function computeStats() {
+      const keys = Object.keys(state.days).sort();
+      let totalPnl = 0;
+      let wins = 0;
+      let losses = 0;
+      let monthPnl = 0;
+      const monthPrefix = `${state.year}-${pad2(state.month + 1)}`;
+
+      let peak = state.initial_deposit;
+      let equity = state.initial_deposit;
+      let maxDd = 0;
+      let maxDdPct = 0;
+      let best = null;
+      let worst = null;
+
+      for (const k of keys) {
+        const item = state.days[k];
+        if (item.sign === "+") wins++;
+        if (item.sign === "-") losses++;
+        if (item.pnl !== null && item.pnl !== undefined) {
+          const v = Number(item.pnl);
+          totalPnl += v;
+          if (k.startsWith(monthPrefix)) monthPnl += v;
+          equity += v;
+          if (equity > peak) peak = equity;
+          const dd = peak - equity;
+          if (dd > maxDd) {
+            maxDd = dd;
+            maxDdPct = peak > 0 ? (dd / peak) * 100 : 0;
+          }
+          if (best === null || v > best) best = v;
+          if (worst === null || v < worst) worst = v;
+        }
+      }
+
+      // Current streak
+      let streak = 0;
+      let streakSign = "";
+      for (let i = keys.length - 1; i >= 0; i--) {
+        const s = state.days[keys[i]].sign;
+        if (s !== "+" && s !== "-") continue;
+        if (!streakSign) {
+          streakSign = s;
+          streak = 1;
+        } else if (s === streakSign) {
+          streak++;
+        } else {
+          break;
+        }
+      }
+
+      const currentBalance = state.initial_deposit + totalPnl;
+      const winrate = (wins + losses) ? (wins / (wins + losses)) * 100 : 0;
+      const roi = state.initial_deposit > 0 ? (totalPnl / state.initial_deposit) * 100 : 0;
+
+      return { totalPnl, monthPnl, wins, losses, winrate, currentBalance, roi, maxDd, maxDdPct, streak, streakSign, best, worst };
+    }
+
+    function renderStats() {
+      const s = computeStats();
+      $("currentBalanceVal").textContent = fmtMoney(s.currentBalance);
+      $("currentBalanceVal").className = "balance-val " + (s.totalPnl > 0 ? "pos" : s.totalPnl < 0 ? "neg" : "");
+      $("roiSub").textContent = state.initial_deposit > 0
+        ? `ROI: ${s.roi >= 0 ? "+" : ""}${s.roi.toFixed(2)}%`
+        : "Укажите стартовый депозит для расчёта ROI";
+
+      $("statTotalPnl").textContent = fmtMoney(s.totalPnl, true);
+      $("statTotalPnl").className = "stat-value " + (s.totalPnl > 0 ? "pos" : s.totalPnl < 0 ? "neg" : "");
+      $("statMonthPnl").textContent = `${MONTHS_RU[state.month]}: ${fmtMoney(s.monthPnl, true)}`;
+
+      $("statWinrate").textContent = `${s.winrate.toFixed(1)}%`;
+      $("statWinLoss").textContent = `${s.wins}🟢 / ${s.losses}🔴`;
+
+      $("statDrawdown").textContent = s.maxDd > 0 ? `−${fmtMoney(s.maxDd)}` : fmtMoney(0);
+      $("statDrawdownPct").textContent = `${s.maxDdPct.toFixed(1)}% от пика`;
+
+      if (s.streak > 0) {
+        $("statStreak").textContent = `${s.streak} дн. ${s.streakSign === "+" ? "🟢" : "🔴"}`;
+        $("statStreak").className = "stat-value " + (s.streakSign === "+" ? "pos" : "neg");
+      } else {
+        $("statStreak").textContent = "0 дн.";
+        $("statStreak").className = "stat-value";
+      }
+      $("statBestWorst").textContent = s.best !== null
+        ? `Лучший: ${fmtMoney(s.best, true)}`
+        : "Нет сделок с суммой";
+    }
+
+    // =========================
+    // Calendar Rendering
+    // =========================
+    function renderCalendar() {
+      const container = $("calendarContainer");
+      if (state.viewMode === "month") {
+        $("periodLabel").textContent = `${MONTHS_RU[state.month]} ${state.year}`;
+        renderMonthView(container);
+      } else {
+        $("periodLabel").textContent = `${state.year} год`;
+        renderYearView(container);
+      }
+    }
+
+    function renderMonthView(container) {
+      const firstDay = new Date(state.year, state.month, 1);
+      const startOffset = (firstDay.getDay() + 6) % 7; // Mon=0
+      const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+      const tKey = todayKey();
+
+      let html = `<div class="scroll-x"><div class="month-grid">`;
+      for (const d of DOW_RU) html += `<div class="dow">${d}</div>`;
+      html += `<div class="dow">Неделя</div>`;
+
+      let cellIndex = 0;
+      let weekSum = 0;
+      let weekHasVal = false;
+      let weekNum = 1;
+
+      for (let i = 0; i < startOffset; i++) {
+        html += `<div class="day-cell empty"></div>`;
+        cellIndex++;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const key = dateKeyOf(state.year, state.month, day);
+        const entry = state.days[key];
+        const cls = ["day-cell"];
+        if (key === tKey) cls.push("today");
+        if (entry) {
+          if (entry.sign === "+") cls.push("win");
+          else if (entry.sign === "-") cls.push("loss");
+          if (entry.pnl !== null && entry.pnl !== undefined) {
+            weekSum += Number(entry.pnl);
+            weekHasVal = true;
+          }
+        }
+
+        let pnlText = "";
+        if (entry) {
+          if (entry.pnl !== null && entry.pnl !== undefined) {
+            pnlText = fmtMoney(entry.pnl, true);
+          } else if (entry.sign === "+") {
+            pnlText = "ПЛЮС";
+          } else if (entry.sign === "-") {
+            pnlText = "МИНУС";
+          }
+        }
+
+        const pnlClass = entry && entry.sign === "+" ? "pos" : entry && entry.sign === "-" ? "neg" : "";
+        const noteDot = entry && entry.note ? `<span class="note-dot"></span>` : "";
+
+        html += `
+          <div class="${cls.join(" ")}" data-date="${key}">
+            <div class="day-top"><span>${day}</span>${noteDot}</div>
+            <div class="day-pnl ${pnlClass}">${pnlText}</div>
+          </div>`;
+
+        cellIndex++;
+        if (cellIndex % 7 === 0) {
+          html += renderWeekTotalCell(weekNum++, weekSum, weekHasVal);
+          weekSum = 0;
+          weekHasVal = false;
+        }
+      }
+
+      if (cellIndex % 7 !== 0) {
+        const rem = 7 - (cellIndex % 7);
+        for (let i = 0; i < rem; i++) html += `<div class="day-cell empty"></div>`;
+        html += renderWeekTotalCell(weekNum, weekSum, weekHasVal);
+      }
+
+      html += `</div></div>`;
+      container.innerHTML = html;
+
+      container.querySelectorAll(".day-cell[data-date]").forEach((el) => {
+        el.addEventListener("click", () => openDayModal(el.dataset.date));
+      });
+    }
+
+    function renderWeekTotalCell(num, sum, hasVal) {
+      const cls = !hasVal ? "" : sum > 0 ? "pos" : sum < 0 ? "neg" : "";
+      const txt = hasVal ? fmtMoney(sum, true) : "—";
+      return `<div class="week-total"><div class="w-label">Нед. ${num}</div><div class="w-val ${cls}">${txt}</div></div>`;
+    }
+
+    function renderYearView(container) {
+      let html = `<div class="year-grid">`;
+      for (let m = 0; m < 12; m++) {
+        const firstDay = new Date(state.year, m, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const daysCount = new Date(state.year, m + 1, 0).getDate();
+        let mSum = 0;
+        let hasPnl = false;
+        for (let d = 1; d <= daysCount; d++) {
+          const e = state.days[dateKeyOf(state.year, m, d)];
+          if (e && e.pnl !== null && e.pnl !== undefined) {
+            mSum += Number(e.pnl);
+            hasPnl = true;
+          }
+        }
+        const sumCls = !hasPnl ? "" : mSum > 0 ? "pos" : mSum < 0 ? "neg" : "";
+        html += `<div class="mini-month">
+          <div class="mini-month-head" data-jump-month="${m}">
+            <span class="mini-month-name">${MONTHS_RU[m]}</span>
+            <span class="mini-month-sum ${sumCls}">${hasPnl ? fmtMoney(mSum, true) : "—"}</span>
+          </div>
+          <div class="mini-days">`;
+        for (let i = 0; i < startOffset; i++) html += `<div class="mini-day empty"></div>`;
+        for (let d = 1; d <= daysCount; d++) {
+          const k = dateKeyOf(state.year, m, d);
+          const e = state.days[k];
+          const cls = e ? (e.sign === "+" ? "win" : e.sign === "-" ? "loss" : "") : "";
+          html += `<div class="mini-day ${cls}" data-date="${k}">${d}</div>`;
+        }
+        html += `</div></div>`;
+      }
+      html += `</div>`;
+      container.innerHTML = html;
+
+      container.querySelectorAll("[data-jump-month]").forEach((el) => {
+        el.addEventListener("click", () => {
+          state.month = Number(el.dataset.jumpMonth);
+          state.viewMode = "month";
+          updatePillUI("viewModeGroup", "data-view", "month");
+          renderAll();
+        });
+      });
+      container.querySelectorAll(".mini-day[data-date]").forEach((el) => {
+        el.addEventListener("click", () => openDayModal(el.dataset.date));
+      });
+    }
+
+    // =========================
+    // Equity Curve Canvas
+    // =========================
+    let chartPoints = [];
+
+    function getChartSeries() {
+      let keys = Object.keys(state.days)
+        .filter((k) => state.days[k].pnl !== null && state.days[k].pnl !== undefined)
+        .sort();
+
+      if (state.chartRange === "month") {
+        const prefix = `${state.year}-${pad2(state.month + 1)}`;
+        keys = keys.filter((k) => k.startsWith(prefix));
+      } else if (state.chartRange === "30") {
+        keys = keys.slice(-30);
+      }
+
+      const base = state.initial_deposit || 0;
+      let acc = base;
+      const pts = [];
+      for (const k of keys) {
+        const v = Number(state.days[k].pnl);
+        acc += v;
+        pts.push({ date: k, daily: v, equity: acc });
+      }
+      return { base, pts };
+    }
+
+    function renderChart() {
+      const canvas = $("equityCanvas");
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.floor(rect.height * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const pad = { top: 18, right: 14, bottom: 26, left: 54 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+
+      const isLight = state.theme === "light";
+      const gridColor = isLight ? "rgba(15,23,42,0.08)" : "rgba(255,255,255,0.07)";
+      const textColor = isLight ? "#64748b" : "#8b9bb4";
+
+      ctx.clearRect(0, 0, W, H);
+      const { base, pts } = getChartSeries();
+      chartPoints = [];
+
+      if (!pts.length) {
+        ctx.fillStyle = textColor;
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Добавьте хотя бы один день с суммой для графика", W / 2, H / 2);
+        return;
+      }
+
+      const vals = state.chartType === "equity"
+        ? [base, ...pts.map((p) => p.equity)]
+        : [0, ...pts.map((p) => p.daily)];
+
+      let minV = Math.min(...vals);
+      let maxV = Math.max(...vals);
+      if (Math.abs(maxV - minV) < 1e-6) { minV -= 10; maxV += 10; }
+      const margin = (maxV - minV) * 0.12;
+      minV -= margin;
+      maxV += margin;
+
+      const yOf = (v) => pad.top + ((maxV - v) / (maxV - minV)) * plotH;
+
+      // Grid lines
+      ctx.strokeStyle = gridColor;
+      ctx.lineWidth = 1;
+      ctx.font = "11px sans-serif";
+      ctx.fillStyle = textColor;
+      ctx.textAlign = "right";
+      for (let i = 0; i <= 4; i++) {
+        const v = minV + ((maxV - minV) * i) / 4;
+        const y = yOf(v);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(W - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(Math.round(v).toLocaleString("ru-RU"), pad.left - 6, y + 4);
+      }
+
+      // Baseline
+      const baseVal = state.chartType === "equity" ? base : 0;
+      const baseY = yOf(baseVal);
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = isLight ? "rgba(15,23,42,0.28)" : "rgba(255,255,255,0.25)";
+      ctx.beginPath();
+      ctx.moveTo(pad.left, baseY);
+      ctx.lineTo(W - pad.right, baseY);
+      ctx.stroke();
+      ctx.restore();
+
+      if (state.chartType === "equity") {
+        const series = [{ date: "Старт", daily: 0, equity: base }, ...pts];
+        const stepX = plotW / Math.max(1, series.length - 1);
+        const coords = series.map((p, i) => ({
+          x: pad.left + i * stepX,
+          y: yOf(p.equity),
+          ...p
+        }));
+        chartPoints = coords;
+
+        const lastEquity = series[series.length - 1].equity;
+        const isPos = lastEquity >= base;
+        const strokeColor = isPos ? "#22c55e" : "#ef4444";
+
+        const grad = ctx.createLinearGradient(0, pad.top, 0, H - pad.bottom);
+        grad.addColorStop(0, isPos ? "rgba(34,197,94,0.32)" : "rgba(239,68,68,0.30)");
+        grad.addColorStop(1, "rgba(0,0,0,0)");
+
+        ctx.beginPath();
+        coords.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+        ctx.lineTo(coords[coords.length - 1].x, H - pad.bottom);
+        ctx.lineTo(coords[0].x, H - pad.bottom);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        coords.forEach((c, i) => (i === 0 ? ctx.moveTo(c.x, c.y) : ctx.lineTo(c.x, c.y)));
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        coords.forEach((c, i) => {
+          if (i === 0 && coords.length > 2) return;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = strokeColor;
+          ctx.fill();
+        });
+      } else {
+        const barSlot = plotW / pts.length;
+        const barW = Math.max(4, Math.min(26, barSlot * 0.65));
+        pts.forEach((p, i) => {
+          const cx = pad.left + barSlot * i + barSlot / 2;
+          const yVal = yOf(p.daily);
+          const topY = Math.min(baseY, yVal);
+          const barH = Math.max(2, Math.abs(yVal - baseY));
+          ctx.fillStyle = p.daily >= 0 ? "#22c55e" : "#ef4444";
+          ctx.fillRect(cx - barW / 2, topY, barW, barH);
+          chartPoints.push({ x: cx, y: yVal, ...p });
+        });
+      }
+
+      // X labels
+      ctx.fillStyle = textColor;
+      ctx.textAlign = "center";
+      ctx.font = "10px sans-serif";
+      if (pts.length > 0) {
+        ctx.fillText(pts[0].date.slice(5), pad.left + 16, H - 6);
+        if (pts.length > 1) {
+          ctx.fillText(pts[pts.length - 1].date.slice(5), W - pad.right - 16, H - 6);
+        }
+      }
+    }
+
+    function handleChartPointer(clientX) {
+      const canvas = $("equityCanvas");
+      const tooltip = $("chartTooltip");
+      if (!chartPoints.length) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      let nearest = chartPoints[0];
+      let minDist = Math.abs(x - nearest.x);
+      for (const p of chartPoints) {
+        const d = Math.abs(x - p.x);
+        if (d < minDist) { minDist = d; nearest = p; }
+      }
+      tooltip.style.display = "block";
+      tooltip.innerHTML = `<strong>${nearest.date}</strong><br/>Баланс: ${fmtMoney(nearest.equity)}<br/>День: ${fmtMoney(nearest.daily, true)}`;
+      const tx = Math.min(rect.width - 150, Math.max(8, nearest.x - 65));
+      tooltip.style.left = `${tx}px`;
+      tooltip.style.top = `8px`;
+    }
+
+    // =========================
+    // Modal & Share Card
+    // =========================
+    function openDayModal(dateKey) {
+      haptic("light");
+      state.editingDate = dateKey;
+      const entry = state.days[dateKey];
+      $("modalDateTitle").textContent = `Дата: ${dateKey}`;
+      state.editingSign = entry && entry.sign === "-" ? "-" : "+";
+      $("dayAmountInput").value = entry && entry.pnl !== null && entry.pnl !== undefined ? Math.abs(entry.pnl) : "";
+      $("dayNoteInput").value = entry && entry.note ? entry.note : "";
+      refreshSignButtons();
+      $("dayModal").classList.add("open");
+    }
+
+    function refreshSignButtons() {
+      $("btnSignWin").className = "sign-btn " + (state.editingSign === "+" ? "active-win" : "");
+      $("btnSignLoss").className = "sign-btn " + (state.editingSign === "-" ? "active-loss" : "");
+    }
+
+    function drawShareCard() {
+      const canvas = $("shareCanvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      const hideAmounts = $("hideAmountsCheck").checked;
+      const s = computeStats();
+
+      // Background
+      const bg = ctx.createLinearGradient(0, 0, W, H);
+      bg.addColorStop(0, "#0b1120");
+      bg.addColorStop(1, "#162033");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = "rgba(255,255,255,0.09)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(20, 20, W - 40, H - 40);
+
+      // Title
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "800 32px sans-serif";
+      ctx.fillText("PnL Календарь — Мой прогресс", 50, 76);
+
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "600 18px sans-serif";
+      ctx.fillText(`${MONTHS_RU[state.month]} ${state.year}`, 50, 108);
+
+      // Main Hero Metric
+      const heroColor = s.totalPnl >= 0 ? "#22c55e" : "#ef4444";
+      ctx.fillStyle = heroColor;
+      ctx.font = "800 54px sans-serif";
+      const heroText = hideAmounts
+        ? (state.initial_deposit > 0 ? `${s.roi >= 0 ? "+" : ""}${s.roi.toFixed(2)}% ROI` : `${s.winrate.toFixed(1)}% WR`)
+        : fmtMoney(s.totalPnl, true);
+      ctx.fillText(heroText, 50, 184);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "600 20px sans-serif";
+      ctx.fillText(`Винрейт: ${s.winrate.toFixed(1)}%  •  Дней: ${s.wins}🟢 / ${s.losses}🔴`, 50, 224);
+
+      // Mini Equity Curve on right/bottom
+      const { base, pts } = getChartSeries();
+      if (pts.length > 0) {
+        const series = [base, ...pts.map((p) => p.equity)];
+        const minV = Math.min(...series);
+        const maxV = Math.max(...series);
+        const span = Math.max(1, maxV - minV);
+        const gx = 50, gy = 265, gw = W - 100, gh = 170;
+
+        ctx.beginPath();
+        series.forEach((v, i) => {
+          const x = gx + (i / Math.max(1, series.length - 1)) * gw;
+          const y = gy + gh - ((v - minV) / span) * gh;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = heroColor;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+
+      // Footer Bot Handle
+      ctx.fillStyle = "#64748b";
+      ctx.font = "600 18px sans-serif";
+      ctx.fillText(`Веду статистику в Telegram: ${state.bot_handle}`, 50, H - 44);
+    }
+
+    // =========================
+    // Event Listeners
+    // =========================
+    function updatePillUI(groupId, attr, val) {
+      $(groupId).querySelectorAll(".pill").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute(attr) === val);
+      });
+    }
+
+    $("themeBtn").addEventListener("click", () => {
+      haptic("light");
+      const next = state.theme === "dark" ? "light" : "dark";
+      applyTheme(next);
+      renderChart();
+      persistSettings({ theme: next });
+    });
+
+    $("depositInput").addEventListener("input", (e) => {
+      const val = parseFloat(e.target.value);
+      state.initial_deposit = isNaN(val) || val < 0 ? 0 : val;
+      renderAll();
+      persistSettings({ initial_deposit: state.initial_deposit });
+    });
+
+    $("currencySelect").addEventListener("change", (e) => {
+      state.currency = e.target.value;
+      renderAll();
+      persistSettings({ currency: state.currency });
+    });
+
+    $("notifyToggle").addEventListener("change", (e) => {
+      state.notify_enabled = e.target.checked;
+      persistSettings({ notify_enabled: state.notify_enabled });
+    });
+
+    $("prevBtn").addEventListener("click", () => {
+      if (state.viewMode === "month") {
+        state.month--;
+        if (state.month < 0) { state.month = 11; state.year--; }
+      } else {
+        state.year--;
+      }
+      renderAll();
+    });
+
+    $("nextBtn").addEventListener("click", () => {
+      if (state.viewMode === "month") {
+        state.month++;
+        if (state.month > 11) { state.month = 0; state.year++; }
+      } else {
+        state.year++;
+      }
+      renderAll();
+    });
+
+    $("viewModeGroup").addEventListener("click", (e) => {
+      if (!e.target.matches(".pill")) return;
+      state.viewMode = e.target.dataset.view;
+      updatePillUI("viewModeGroup", "data-view", state.viewMode);
+      renderCalendar();
+    });
+
+    $("chartTypeGroup").addEventListener("click", (e) => {
+      if (!e.target.matches(".pill")) return;
+      state.chartType = e.target.dataset.type;
+      updatePillUI("chartTypeGroup", "data-type", state.chartType);
+      renderChart();
+    });
+
+    $("chartRangeGroup").addEventListener("click", (e) => {
+      if (!e.target.matches(".pill")) return;
+      state.chartRange = e.target.dataset.range;
+      updatePillUI("chartRangeGroup", "data-range", state.chartRange);
+      renderChart();
+    });
+
+    const cEl = $("equityCanvas");
+    cEl.addEventListener("mousemove", (e) => handleChartPointer(e.clientX));
+    cEl.addEventListener("touchstart", (e) => {
+      if (e.touches[0]) handleChartPointer(e.touches[0].clientX);
+    }, { passive: true });
+    cEl.addEventListener("mouseleave", () => { $("chartTooltip").style.display = "none"; });
+
+    $("btnSignWin").addEventListener("click", () => { state.editingSign = "+"; refreshSignButtons(); });
+    $("btnSignLoss").addEventListener("click", () => { state.editingSign = "-"; refreshSignButtons(); });
+    $("closeDayModal").addEventListener("click", () => $("dayModal").classList.remove("open"));
+    $("dayModal").addEventListener("click", (e) => { if (e.target === $("dayModal")) $("dayModal").classList.remove("open"); });
+
+    $("saveDayBtn").addEventListener("click", async () => {
+      haptic("medium");
+      const rawAmt = $("dayAmountInput").value.trim();
+      let pnl = null;
+      if (rawAmt !== "") {
+        const absVal = Math.abs(parseFloat(rawAmt));
+        if (!isNaN(absVal)) {
+          pnl = state.editingSign === "-" ? -absVal : absVal;
+        }
+      }
+      const note = $("dayNoteInput").value.trim();
+      $("dayModal").classList.remove("open");
+      await persistDay({
+        date_key: state.editingDate,
+        pnl,
+        sign: state.editingSign,
+        note,
+        delete: false
+      });
+    });
+
+    $("deleteDayBtn").addEventListener("click", async () => {
+      haptic("light");
+      $("dayModal").classList.remove("open");
+      await persistDay({ date_key: state.editingDate, delete: true });
+    });
+
+    // Share modal
+    $("shareBtn").addEventListener("click", () => {
+      drawShareCard();
+      $("shareModal").classList.add("open");
+    });
+    $("closeShareModal").addEventListener("click", () => $("shareModal").classList.remove("open"));
+    $("shareModal").addEventListener("click", (e) => { if (e.target === $("shareModal")) $("shareModal").classList.remove("open"); });
+    $("hideAmountsCheck").addEventListener("change", drawShareCard);
+    $("downloadShareBtn").addEventListener("click", () => {
+      const a = document.createElement("a");
+      a.download = `pnl_report_${state.year}_${pad2(state.month + 1)}.png`;
+      a.href = $("shareCanvas").toDataURL("image/png");
+      a.click();
+    });
+
+    // Export / Import
+    $("exportJsonBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({
+        initial_deposit: state.initial_deposit,
+        currency: state.currency,
+        days: state.days
+      }, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `pnl_backup_${todayKey()}.json`;
+      a.click();
+    });
+
+    $("importJsonBtn").addEventListener("click", () => $("importFileInput").click());
+    $("importFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const days = parsed.days || parsed;
+        if (isTelegram) {
+          const data = await apiFetch("/api/import", {
+            method: "POST",
+            body: JSON.stringify({
+              initial_deposit: parsed.initial_deposit,
+              currency: parsed.currency,
+              days
+            })
+          });
+          hydrateFromServer(data);
+        } else {
+          if (parsed.initial_deposit !== undefined) state.initial_deposit = Number(parsed.initial_deposit) || 0;
+          if (parsed.currency) state.currency = parsed.currency;
+          state.days = { ...state.days, ...days };
+          saveLocalFallback();
+          renderAll();
+        }
+        alert("Данные успешно импортированы!");
+      } catch (_) {
+        alert("Не удалось прочитать JSON-файл.");
+      }
+      e.target.value = "";
+    });
+
+    $("exportCsvBtn").addEventListener("click", () => {
+      const rows = [["Date", "Sign", "PnL", "Note"]];
+      for (const k of Object.keys(state.days).sort()) {
+        const d = state.days[k];
+        rows.push([k, d.sign, d.pnl ?? "", `"${(d.note || "").replace(/"/g, '""')}"`]);
+      }
+      const blob = new Blob([rows.map((r) => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `pnl_${todayKey()}.csv`;
+      a.click();
+    });
+
+    function renderAll() {
+      renderStats();
+      renderCalendar();
+      renderChart();
+    }
+
+    window.addEventListener("resize", renderChart);
+    loadInitialState();
+  </script>
+</body>
+</html>
